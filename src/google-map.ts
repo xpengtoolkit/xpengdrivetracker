@@ -82,7 +82,7 @@ declare global {
 }
 
 const LOAD_TIMEOUT_MS = 15_000;
-const CALLBACK = "__teslaDriveTrackerGoogleReady";
+const CALLBACK = "__xpengDriveTrackerGoogleReady";
 
 let loading: Promise<GoogleMaps | undefined> | undefined;
 

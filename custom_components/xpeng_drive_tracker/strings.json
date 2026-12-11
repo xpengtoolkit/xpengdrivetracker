@@ -1,0 +1,116 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Choose a car",
+        "description": "Cars come from the XPENG (Xpengtk) integration. Set it up first if the list is empty.",
+        "data": {
+          "vin": "Car"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "This car is already added.",
+      "no_cars": "No car to add. Set up the XPENG (Xpengtk) integration first."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Drive tracking",
+        "description": "Choose the phone tracker that rides in the car. Leave a source empty to find it automatically.",
+        "data": {
+          "gps_tracker": "GPSLogger phone tracker",
+          "position": "Position",
+          "speed": "Speed",
+          "gear": "Gear",
+          "mode": "Vehicle mode",
+          "battery": "Battery level",
+          "charging": "Charging state",
+          "odometer": "Odometer",
+          "gps_position": "GPSLogger position",
+          "gps_speed": "GPSLogger speed",
+          "gps_heading": "GPSLogger heading",
+          "car_model": "Model",
+          "car_color": "Paint",
+          "record_drives": "Record drives for debugging",
+          "record_days": "Days to keep recordings"
+        },
+        "data_description": {
+          "gps_tracker": "The Home Assistant tracker the GPSLogger app posts to. Its positions draw the live route while the car moves; the car's own fix is used when the phone is missing or stale.",
+          "car_model": "Which drawing the card uses. Leave empty to work it out from the car.",
+          "car_color": "A hex colour such as #6d7276, or a colour name. XPENG does not report paint, so this is the only way to set it.",
+          "record_drives": "Saves what the card is sent, including where the car goes, under xpeng_drive_tracker/recordings in the configuration folder, which backups include.",
+          "record_days": "Older recordings are deleted, even after recording is turned off."
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "driving": {
+        "name": "Driving"
+      },
+      "arriving": {
+        "name": "Arriving"
+      }
+    },
+    "sensor": {
+      "drive_state": {
+        "name": "Drive state",
+        "state": {
+          "parked": "Parked",
+          "driving": "Driving",
+          "arriving": "Arriving",
+          "charging": "Charging",
+          "offline": "Offline"
+        }
+      },
+      "zone": {
+        "name": "Zone"
+      },
+      "trip_distance": {
+        "name": "Trip distance"
+      },
+      "trip_duration": {
+        "name": "Trip duration"
+      },
+      "trip_average_speed": {
+        "name": "Trip average speed"
+      },
+      "trip_battery_used": {
+        "name": "Trip battery used"
+      },
+      "last_trip_distance": {
+        "name": "Last trip distance"
+      },
+      "last_trip_duration": {
+        "name": "Last trip duration"
+      },
+      "last_trip_average_speed": {
+        "name": "Last trip average speed"
+      },
+      "last_trip_battery_used": {
+        "name": "Last trip battery used"
+      }
+    }
+  },
+  "issues": {
+    "no_sources": {
+      "title": "No sources for {name}",
+      "description": "Nothing can tell whether {name} is driving, because no speed, gear, mode or phone tracker entity was found for it. Enable those entities in the XPENG integration, or choose your own in the integration's options."
+    }
+  },
+  "selector": {
+    "car_model": {
+      "options": {
+        "g6": "G6",
+        "g9": "G9",
+        "p7": "P7",
+        "p5": "P5",
+        "g3": "G3",
+        "x9": "X9"
+      }
+    }
+  }
+}

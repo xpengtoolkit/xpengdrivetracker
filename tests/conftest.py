@@ -9,8 +9,8 @@ import sys
 from pathlib import Path
 from types import ModuleType
 
-_DIR = Path(__file__).resolve().parents[1] / "custom_components" / "tesla_drive_tracker"
+_DIR = Path(__file__).resolve().parents[1] / "custom_components" / "xpeng_drive_tracker"
 
-package = ModuleType("tesla_drive_tracker_isolated")
+package = ModuleType("xpeng_drive_tracker_isolated")
 package.__path__ = [str(_DIR)]
-sys.modules["tesla_drive_tracker_isolated"] = package
+sys.modules["xpeng_drive_tracker_isolated"] = package

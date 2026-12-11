@@ -1,0 +1,51 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "driving": {
+        "default": "mdi:car-side"
+      },
+      "arriving": {
+        "default": "mdi:home-import-outline"
+      }
+    },
+    "sensor": {
+      "drive_state": {
+        "default": "mdi:car",
+        "state": {
+          "parked": "mdi:parking",
+          "driving": "mdi:car-side",
+          "arriving": "mdi:map-marker-check",
+          "charging": "mdi:ev-station",
+          "offline": "mdi:cloud-off-outline"
+        }
+      },
+      "zone": {
+        "default": "mdi:map-marker-radius"
+      },
+      "trip_distance": {
+        "default": "mdi:map-marker-path"
+      },
+      "trip_duration": {
+        "default": "mdi:timer-outline"
+      },
+      "trip_average_speed": {
+        "default": "mdi:speedometer"
+      },
+      "trip_battery_used": {
+        "default": "mdi:battery-minus"
+      },
+      "last_trip_distance": {
+        "default": "mdi:map-marker-path"
+      },
+      "last_trip_duration": {
+        "default": "mdi:timer-outline"
+      },
+      "last_trip_average_speed": {
+        "default": "mdi:speedometer"
+      },
+      "last_trip_battery_used": {
+        "default": "mdi:battery-minus-outline"
+      }
+    }
+  }
+}

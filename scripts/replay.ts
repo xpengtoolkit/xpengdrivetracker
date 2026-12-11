@@ -4,7 +4,7 @@
  *   npm run replay -- <recording.jsonl.gz>... [--src <folder>]
  *
  * Recordings come from the integration's "Record drives for debugging" option, in
- * `tesla_drive_tracker/recordings/<entry id>/` under Home Assistant's
+ * `xpeng_drive_tracker/recordings/<entry id>/` under Home Assistant's
  * configuration folder. `--src` replays with `geo.ts`, `motion.ts` and `state.ts`
  * from another folder, such as a worktree of `main`, to compare a change with it.
  *
@@ -145,13 +145,17 @@ for (let index = 0; index < lines.length; index += 1) {
       current.corrections.push(geo.metres(motion.at(now).position, fix));
     }
     lastFix = t;
-    motion.update({ position: fix, heading: next.heading, speed: next.speed }, next.route, now);
+    motion.update({ position: fix, heading: next.heading, speed: mph(next.speed) }, null, now);
   } else if (!moved) {
-    motion.carryOn({ speed: next.speed, heading: next.heading }, now);
+    motion.carryOn({ speed: mph(next.speed), heading: next.heading }, now);
   }
   const until = index + 1 < lines.length ? lines[index + 1].t * 1000 : now;
   frames(now, until);
 }
+
+/** The recorded feed is in km/h, the way the integration publishes it; the
+ * motion model paces a car in miles an hour. */
+const mph = (kmh: number | null): number | null => (kmh === null ? null : kmh / 1.609344);
 
 const percentile = (values: number[], part: number): number => {
   if (values.length === 0) return NaN;

@@ -9,11 +9,12 @@ test("minutes", () => {
 });
 
 test("distance and speed follow the unit", () => {
-  assert.equal(formatDistance(7.5, "mi"), "7.5 mi");
-  assert.equal(formatDistance(20, "mi"), "20 mi");
-  assert.equal(formatDistance(10, "km"), "16 km");
-  assert.equal(formatSpeed(60, "mi"), "60 mph");
-  assert.equal(formatSpeed(60, "km"), "97 km/h");
+  // The car and the integration report km; miles are the card's conversion.
+  assert.equal(formatDistance(7.5, "km"), "7.5 km");
+  assert.equal(formatDistance(20, "km"), "20 km");
+  assert.equal(formatDistance(10, "mi"), "6.2 mi");
+  assert.equal(formatSpeed(60, "km"), "60 km/h");
+  assert.equal(formatSpeed(60, "mi"), "37 mph");
 });
 
 test("age", () => {

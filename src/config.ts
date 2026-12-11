@@ -9,10 +9,10 @@
 /** Keys Lovelace and the layout helpers write onto a card config. */
 const FRAME_KEYS = new Set(["type", "view_layout", "layout_options", "grid_options", "visibility", "card_mod"]);
 
-export const CARD_TYPE = "tesla-drive-tracker-card";
-export const EDITOR_TYPE = "tesla-drive-tracker-card-editor";
+export const CARD_TYPE = "xpeng-drive-tracker-card";
+export const EDITOR_TYPE = "xpeng-drive-tracker-card-editor";
 
-export const MODELS = ["auto", "s", "3", "x", "y", "cybertruck"] as const;
+export const MODELS = ["auto", "g6", "g9", "p7", "p5", "g3", "x9"] as const;
 export const ROOFS = ["auto", "glass", "body"] as const;
 export const MARKER_STYLES = ["car", "arrow", "dot"] as const;
 export const FOLLOWS = ["auto", "car", "fit", "off"] as const;
@@ -24,14 +24,12 @@ export const WHEN_PARKED = ["map", "compact", "hide"] as const;
 export const MAP_PROVIDERS = ["home_assistant", "google"] as const;
 export const GOOGLE_MAP_TYPES = ["roadmap", "satellite", "hybrid", "terrain"] as const;
 export const HUD_FIELDS = [
-  "destination",
-  "eta",
-  "minutes",
-  "distance",
+  "trip_distance",
+  "trip_duration",
   "speed",
   "battery",
-  "arrival_battery",
-  "traffic_delay",
+  "zone",
+  "odometer",
 ] as const;
 
 export type HudField = (typeof HUD_FIELDS)[number];
@@ -52,8 +50,6 @@ export interface CardConfig {
   /** Width over height. When set, the map keeps this shape and `height` is ignored. */
   aspect_ratio?: number;
   show_zones: boolean;
-  show_route: boolean;
-  route_color: string;
   show_trail: boolean;
   trail_color: string;
   trail_minutes?: number;
@@ -81,12 +77,10 @@ export const DEFAULTS: CardConfig = {
   speed_zoom: true,
   height: 400,
   show_zones: false,
-  show_route: true,
-  route_color: "#1a73e8",
   show_trail: true,
   trail_color: "#9c6ade",
   hud: "full",
-  hud_fields: ["destination", "eta", "minutes", "distance", "speed", "battery", "arrival_battery", "traffic_delay"],
+  hud_fields: ["trip_distance", "trip_duration", "speed", "battery", "zone", "odometer"],
   hud_position: "below",
   units: "auto",
   when_parked: "map",
@@ -136,7 +130,7 @@ const CHECKS: Record<string, (key: string, value: unknown) => unknown> = {
   },
   model: (key, value) => oneOf(key, value, MODELS),
   color: (key, value) => {
-    // A hex, "auto", or one of Tesla's paint names, which are plain words.
+    // A hex, "auto", or one of XPENG's colour names, which are plain words.
     if (typeof value === "string" && /^(#[0-9a-fA-F]{6}|[A-Za-z]+)$/.test(value)) return value;
     throw new Error(`${key} must be auto, a paint name or a colour like #6d7276`);
   },
@@ -158,8 +152,6 @@ const CHECKS: Record<string, (key: string, value: unknown) => unknown> = {
     throw new Error(`${key} must be a shape like 16:9, 1.2:1 or 50%`);
   },
   show_zones: aBoolean,
-  show_route: aBoolean,
-  route_color: aHex,
   show_trail: aBoolean,
   trail_color: aHex,
   trail_minutes: (key, value) => aNumber(key, value, 1, 1440),

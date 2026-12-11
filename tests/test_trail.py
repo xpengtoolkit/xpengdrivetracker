@@ -1,7 +1,7 @@
 """The path driven on the current trip."""
 from __future__ import annotations
 
-from tesla_drive_tracker_isolated.trail import MAX_POINTS, Trail
+from xpeng_drive_tracker_isolated.trail import MAX_POINTS, Trail
 
 
 def test_a_stationary_car_adds_nothing() -> None:

@@ -3,21 +3,21 @@ from __future__ import annotations
 
 import gzip
 import json
+from datetime import date
 from pathlib import Path
 from typing import Any
 
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
-from custom_components.tesla_drive_tracker.const import (
+from custom_components.xpeng_drive_tracker.const import (
     CONF_RECORD_DAYS,
     CONF_RECORD_DRIVES,
     DOMAIN,
 )
+from custom_components.xpeng_drive_tracker.recording import expired
 
 from .conftest import Car
-
-PLACE = {"latitude": 10.0, "longitude": 20.0}
 
 
 def folder(hass: HomeAssistant, car: Car) -> Path:
@@ -42,45 +42,44 @@ async def start_recording(
     await car.start()
 
 
+def test_expired_keeps_the_days_asked_for() -> None:
+    names = [
+        "2026-01-01.jsonl.gz",
+        "2026-01-08.jsonl.gz",
+        "2026-01-10.jsonl.gz",
+        "notes.txt",
+        "2026-01-01.jsonl",
+    ]
+    assert expired(names, date(2026, 1, 15), 7) == [
+        "2026-01-01.jsonl.gz",
+        "2026-01-08.jsonl.gz",
+    ]
+
+
 async def test_nothing_is_recorded_by_default(
     car: Car, hass: HomeAssistant, tmp_path: Path
 ) -> None:
     hass.config.config_dir = str(tmp_path)
     await car.start()
     await car.report("speed", "40")
-    await car.report("position", "not_home", PLACE)
     await car.stop()
     assert not (tmp_path / DOMAIN).exists()
 
 
-async def test_a_snapshot_then_only_what_changed(
+async def test_a_snapshot_then_deltas_are_written_when_enabled(
     car: Car, hass: HomeAssistant, tmp_path: Path
 ) -> None:
     await start_recording(hass, car, tmp_path)
-    await car.report("speed", "40")
-    await car.report("position", "not_home", PLACE)
+    await car.report("gear", "D")
     await car.stop()
 
     lines = recorded(hass, car)
-    assert [line["type"] for line in lines] == ["snapshot", "delta", "delta"]
+    assert [line["type"] for line in lines] == ["snapshot", "delta"]
     assert lines[0]["state"] == "parked"
-    assert lines[1]["speed"] == 40.0
+    assert lines[1]["state"] == "driving"
+    assert lines[1]["driving"] is True
     assert "battery" not in lines[1]
-    assert lines[2]["latitude"] == 10.0
-    assert lines[2]["t"] == dt_util.utcnow().timestamp()
-
-
-async def test_a_hidden_destination_is_never_recorded(
-    car: Car, hass: HomeAssistant, tmp_path: Path
-) -> None:
-    await start_recording(hass, car, tmp_path)
-    await car.coordinator.async_set_hidden(True)
-    await car.report("speed", "40")
-    await car.report("destination", "Cafe", PLACE)
-    await car.stop()
-
-    assert recorded(hass, car)
-    assert not any(line.get("destination") for line in recorded(hass, car))
+    assert lines[1]["t"] == dt_util.utcnow().timestamp()
 
 
 async def test_old_recordings_are_deleted(
@@ -122,6 +121,7 @@ async def test_removing_the_car_deletes_its_recordings(
     await car.report("speed", "40")
     await car.stop()
     assert folder(hass, car).exists()
+
     await hass.config_entries.async_remove(car.entry.entry_id)
     await hass.async_block_till_done()
     assert not folder(hass, car).exists()

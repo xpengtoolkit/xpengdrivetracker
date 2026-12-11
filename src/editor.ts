@@ -22,12 +22,12 @@ import {
   UNITS,
   WHEN_PARKED,
 } from "./config";
-import type { HomeAssistant } from "./tesla-drive-tracker-card";
+import type { HomeAssistant } from "./xpeng-drive-tracker-card";
 
 const LABELS: Record<string, string> = {
   entry_id: "Car",
   model: "Model",
-  color: "Paint (auto, a paint name or a hex colour)",
+  color: "Paint (auto, a colour name or a hex colour)",
   roof: "Roof",
   image: "Your own top-down picture",
   image_nose: "Which way the picture's nose points (degrees)",
@@ -39,8 +39,6 @@ const LABELS: Record<string, string> = {
   height: "Map height",
   aspect_ratio: "Map shape, like 16:9 or 1.2:1 (replaces the height)",
   show_zones: "Show zones",
-  show_route: "Show the route",
-  route_color: "Route colour",
   show_trail: "Show the trail",
   trail_color: "Trail colour",
   trail_minutes: "Trail length in minutes (empty = the whole trip)",
@@ -106,8 +104,6 @@ function schemaFor(cars: { entry_id: string; name: string }[]): unknown[] {
       { name: "smooth_motion", selector: { boolean: {} } },
     ]),
     group("lines", [
-      { name: "show_route", selector: { boolean: {} } },
-      { name: "route_color", selector: { text: {} } },
       { name: "show_trail", selector: { boolean: {} } },
       { name: "trail_color", selector: { text: {} } },
       { name: "trail_minutes", selector: whole(1, 1440, "min") },
@@ -128,7 +124,7 @@ interface CardHelpers {
   createCardElement(config: Record<string, unknown>): Promise<unknown>;
 }
 
-export class TeslaDriveTrackerCardEditor extends LitElement {
+export class XpengDriveTrackerCardEditor extends LitElement {
   static styles = css`
     .hint {
       margin: 12px 4px 0;
@@ -150,7 +146,7 @@ export class TeslaDriveTrackerCardEditor extends LitElement {
     super.connectedCallback();
     void this._ensureForm();
     void this.hass?.connection
-      .sendMessagePromise<{ entry_id: string; name: string }[]>({ type: "tesla_drive_tracker/cars" })
+      .sendMessagePromise<{ entry_id: string; name: string }[]>({ type: "xpeng_drive_tracker/cars" })
       .then((cars) => {
         this._cars = cars;
       });
@@ -196,5 +192,5 @@ export class TeslaDriveTrackerCardEditor extends LitElement {
 }
 
 if (!customElements.get(EDITOR_TYPE)) {
-  customElements.define(EDITOR_TYPE, TeslaDriveTrackerCardEditor);
+  customElements.define(EDITOR_TYPE, XpengDriveTrackerCardEditor);
 }

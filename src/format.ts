@@ -10,13 +10,13 @@ export function formatMinutes(minutes: number): string {
   return rest ? `${Math.floor(minutes / 60)} h ${rest} min` : `${minutes / 60} h`;
 }
 
-export function formatDistance(miles: number, unit: DistanceUnit): string {
-  const value = unit === "km" ? miles * KM_PER_MILE : miles;
+export function formatDistance(km: number, unit: DistanceUnit): string {
+  const value = unit === "mi" ? km / KM_PER_MILE : km;
   return `${value < 10 ? value.toFixed(1) : Math.round(value)} ${unit}`;
 }
 
-export function formatSpeed(mph: number, unit: DistanceUnit): string {
-  return unit === "km" ? `${Math.round(mph * KM_PER_MILE)} km/h` : `${Math.round(mph)} mph`;
+export function formatSpeed(kmh: number, unit: DistanceUnit): string {
+  return unit === "mi" ? `${Math.round(kmh / KM_PER_MILE)} mph` : `${Math.round(kmh)} km/h`;
 }
 
 export function formatAge(seconds: number): string {

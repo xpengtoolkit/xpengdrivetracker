@@ -1,20 +1,18 @@
 """Build a Reading from the values picked for each role."""
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
-from tesla_drive_tracker_isolated.reading import (
+from xpeng_drive_tracker_isolated.reading import (
     build_reading,
     car_model,
-    minutes_until,
-    stream_silent,
+    number,
 )
-from tesla_drive_tracker_isolated.sources import (
-    ROLE_ARRIVAL,
+from xpeng_drive_tracker_isolated.sources import (
+    ROLE_BATTERY,
     ROLE_CHARGING,
     ROLE_GEAR,
-    ROLE_OCCUPANCY,
-    ROLE_ONLINE,
+    ROLE_MODE,
     ROLE_SPEED,
 )
 
@@ -25,19 +23,28 @@ def test_an_empty_reading_knows_nothing() -> None:
     reading = build_reading({}, NOW.timestamp())
     assert reading.speed is None
     assert reading.gear is None
-    assert reading.occupied is None
+    assert reading.mode is None
     assert reading.charging is None
-    assert reading.minutes_to_arrival is None
+    assert reading.battery is None
     assert reading.online
 
 
-def test_fleet_lowercase_gear_is_a_gear() -> None:
+def test_a_gear_is_normalised() -> None:
     assert build_reading({ROLE_GEAR: "d"}, 0).gear == "D"
     assert build_reading({ROLE_GEAR: "P"}, 0).gear == "P"
+    assert build_reading({ROLE_GEAR: "N"}, 0).gear == "N"
 
 
 def test_an_unknown_gear_is_no_gear() -> None:
     assert build_reading({ROLE_GEAR: "SNA"}, 0).gear is None
+    assert build_reading({ROLE_GEAR: "unknown"}, 0).gear is None
+
+
+def test_the_vehicle_mode_is_read_as_words() -> None:
+    assert build_reading({ROLE_MODE: "Driving"}, 0).mode == "driving"
+    assert build_reading({ROLE_MODE: "Parked"}, 0).mode == "parked"
+    assert build_reading({ROLE_MODE: "Standby"}, 0).mode == "standby"
+    assert build_reading({ROLE_MODE: "asleep"}, 0).mode is None
 
 
 def test_speed_arrives_as_text_from_a_state() -> None:
@@ -45,58 +52,38 @@ def test_speed_arrives_as_text_from_a_state() -> None:
     assert build_reading({ROLE_SPEED: "fast"}, 0).speed is None
 
 
-def test_starting_counts_as_charging() -> None:
+def test_charging_comes_from_a_switch_or_from_words() -> None:
+    assert build_reading({ROLE_CHARGING: "on"}, 0).charging is True
+    assert build_reading({ROLE_CHARGING: "off"}, 0).charging is False
+    assert build_reading({ROLE_CHARGING: "Charging"}, 0).charging is True
     assert build_reading({ROLE_CHARGING: "starting"}, 0).charging is True
-    assert build_reading({ROLE_CHARGING: "complete"}, 0).charging is False
+    assert build_reading({ROLE_CHARGING: "Connected"}, 0).charging is False
+    assert build_reading({ROLE_CHARGING: "Complete"}, 0).charging is False
 
 
-def test_occupancy_and_online() -> None:
-    reading = build_reading({ROLE_OCCUPANCY: "off", ROLE_ONLINE: "off"}, 0)
-    assert reading.occupied is False
-    assert reading.online is False
+def test_a_battery_is_a_percentage_number() -> None:
+    assert build_reading({ROLE_BATTERY: "72"}, 0).battery == 72.0
+    assert build_reading({ROLE_BATTERY: "unknown"}, 0).battery is None
 
 
-def test_arrival_timestamp_becomes_minutes() -> None:
-    arrival = (NOW + timedelta(minutes=12)).isoformat()
-    reading = build_reading({ROLE_ARRIVAL: arrival}, NOW.timestamp())
-    assert reading.minutes_to_arrival == 12
-
-
-def test_a_passed_arrival_is_no_arrival() -> None:
-    arrival = (NOW - timedelta(minutes=1)).isoformat()
-    assert minutes_until(arrival, NOW.timestamp()) is None
-    assert minutes_until("soon", NOW.timestamp()) is None
-
-
-def test_a_travel_time_sensor_gives_plain_minutes() -> None:
-    assert minutes_until("14.5", 0) == 14.5
-    assert minutes_until("0", 0) is None
-
-
-def test_a_moving_car_that_stops_reporting_is_silent() -> None:
-    assert not stream_silent("60", 1000.0, "D", 900.0, 1100.0)
-    assert stream_silent("60", 1000.0, "D", 900.0, 1121.0)
-
-
-def test_a_car_stopped_in_gear_gets_a_long_time() -> None:
-    assert not stream_silent("0", 1000.0, "D", 900.0, 2700.0)
-    assert stream_silent("0", 1000.0, "D", 900.0, 2801.0)
-
-
-def test_a_parked_car_is_never_silent() -> None:
-    assert not stream_silent("0", 1000.0, "P", 900.0, 900000.0)
-    assert not stream_silent(None, None, None, None, 900000.0)
+def test_number_refuses_what_is_not_one() -> None:
+    assert number(None) is None
+    assert number("") is None
+    assert number("1.5") == 1.5
+    assert number("x") is None
 
 
 def test_a_model_comes_from_either_spelling() -> None:
-    assert car_model("model_s") == "s"
-    assert car_model("modelx") == "x"
-    assert car_model(None, "Model 3") == "3"
-    assert car_model("cybertruck") == "cybertruck"
+    assert car_model("XPENG G6") == "g6"
+    assert car_model("g6") == "g6"
+    assert car_model(None, "Xpeng G9") == "g9"
+    assert car_model("P7i") == "p7"
+    assert car_model("G3i") == "g3"
+    assert car_model("x9") == "x9"
 
 
 def test_a_car_type_beats_the_device_model() -> None:
-    assert car_model("model_y", "Model S") == "y"
+    assert car_model("g6", "G9") == "g6"
 
 
 def test_an_unknown_model_is_unknown() -> None:

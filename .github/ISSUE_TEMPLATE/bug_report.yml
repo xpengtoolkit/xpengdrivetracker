@@ -1,5 +1,5 @@
 name: Bug report
-description: Report a problem with the Tesla Drive Tracker integration
+description: Report a problem with the XPENG Drive Tracker integration
 labels: ["bug"]
 body:
   - type: markdown
@@ -42,7 +42,7 @@ body:
       label: Home Assistant logs
       description: >
         Relevant lines from Settings → System → Logs (or `home-assistant.log`).
-        Enable debug logging for `custom_components.tesla_drive_tracker` first
+        Enable debug logging for `custom_components.xpeng_drive_tracker` first
         if you can.
       render: text
   - type: checkboxes

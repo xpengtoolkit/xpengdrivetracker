@@ -1,10 +1,8 @@
-"""A car made of the entities a source integration would register."""
+"""A car made of the entities Xpengtk and GPSLogger would register."""
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass, field
 from datetime import timedelta
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -16,37 +14,48 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
-from custom_components.tesla_drive_tracker import DATA_STARTED_AT
-from custom_components.tesla_drive_tracker.const import CONF_VIN, DOMAIN
-from custom_components.tesla_drive_tracker.engine import DriveEvent
+from custom_components.xpeng_drive_tracker import DATA_STARTED_AT
+from custom_components.xpeng_drive_tracker.const import CONF_VIN, DOMAIN
+from custom_components.xpeng_drive_tracker.engine import DriveEvent
 
-VIN = "5YJSA1E40AA000000"  # invented
-FIXTURES = Path(__file__).parents[1] / "fixtures"
+VIN = "L1NSPGHB1PA000000"  # invented
+GPS_UNIQUE_ID = "b5624671b0002d1d"  # what a phone posts as device=
 START = "2026-01-15T20:00:00+00:00"
 TICK = 15
 
-TELEMETRY_ENTITIES = {
-    "position": ("device_tracker", "_location_telemetry"),
-    "destination": ("device_tracker", "_route_telemetry"),
-    "speed": ("sensor", "_vehicle_speed_telemetry"),
-    "gear": ("sensor", "_gear_telemetry"),
-    "arrival": ("sensor", "_time_to_arrival_telemetry"),
-    "distance": ("sensor", "_miles_to_arrival_telemetry"),
-    "battery": ("sensor", "_battery_level_telemetry"),
-    "odometer": ("sensor", "_odometer_telemetry"),
-    "charging": ("sensor", "_charging_state_telemetry"),
-    "occupancy": ("binary_sensor", "_user_present_telemetry"),
-    "route_line": ("sensor", "_signal_RouteLine"),
-    "arrival_battery": ("sensor", "_signal_ExpectedEnergyPercentAtTripArrival"),
-    "paint": ("sensor", "_signal_ExteriorColor"),
-    "car_type": ("sensor", "_signal_CarType"),
+#: role -> (domain, unique_id suffix, entity_id suggestion) on platform "xpeng".
+XPENG_ENTITIES = {
+    "position": ("device_tracker", "_location", "xpeng_test_car_location"),
+    "speed": ("sensor", "_speed", "xpeng_test_car_speed"),
+    "gear": ("sensor", "_shift_state", "xpeng_test_car_shift_state"),
+    "mode": ("sensor", "_vehicle_mode", "xpeng_test_car_vehicle_mode"),
+    "battery": ("sensor", "_battery_soc", "xpeng_test_car_battery_soc"),
+    "odometer": ("sensor", "_odometer", "xpeng_test_car_odometer"),
+    "charging": ("binary_sensor", "_charging", "xpeng_test_car_charging"),
 }
 
-
-def invented_position(name: str) -> dict[str, float]:
-    """A made-up place for each destination, far from any real one."""
-    index = sum(ord(letter) for letter in name)
-    return {"latitude": 10 + index / 1000, "longitude": 20 + index / 1000}
+#: What a healthy, parked car reports before anything else happens.
+PARKED_STATES: dict[str, tuple[str, dict[str, Any]]] = {
+    "position": (
+        "not_home",
+        {"latitude": 10.0, "longitude": 20.0, "bearing": 0.0, "speed": 0.0},
+    ),
+    "speed": ("0", {"unit_of_measurement": "km/h"}),
+    "gear": ("P", {}),
+    "mode": ("Parked", {}),
+    "battery": ("80", {"unit_of_measurement": "%"}),
+    "odometer": ("1000", {"unit_of_measurement": "km"}),
+    "charging": ("off", {}),
+    "gps": (
+        "not_home",
+        {
+            "latitude": 10.0,
+            "longitude": 20.0,
+            "speed": 0.0,
+            "direction": 0.0,
+        },
+    ),
+}
 
 
 @dataclass
@@ -99,8 +108,57 @@ class Car:
     async def report(
         self, role: str, value: Any, attributes: dict[str, Any] | None = None
     ) -> None:
+        """Set one source's state, as a push from that integration would."""
+        if role == "speed":
+            # Xpengtk reports speed on the sensor and repeats it on the tracker.
+            # Set both, or the newer of the two would be the only one read.
+            tracker = self.hass.states.get(self.entity_ids["position"])
+            if tracker is not None:
+                repeated = dict(tracker.attributes)
+                repeated["speed"] = value
+                self.hass.states.async_set(
+                    self.entity_ids["position"], tracker.state, repeated
+                )
         self.hass.states.async_set(self.entity_ids[role], value, attributes or {})
         await self.hass.async_block_till_done()
+
+    async def move(
+        self,
+        latitude: float,
+        longitude: float,
+        *,
+        bearing: float | None = None,
+        speed: float | None = None,
+    ) -> None:
+        """Move the car's own fix, keeping what it otherwise reports."""
+        state = self.hass.states.get(self.entity_ids["position"])
+        attributes: dict[str, Any] = dict(state.attributes) if state else {}
+        attributes.update({"latitude": latitude, "longitude": longitude})
+        if bearing is not None:
+            attributes["bearing"] = bearing
+        if speed is not None:
+            attributes["speed"] = speed
+        await self.report("position", state.state if state else "not_home", attributes)
+
+    async def move_phone(
+        self,
+        latitude: float,
+        longitude: float,
+        *,
+        speed: float = 0.0,
+        direction: float = 0.0,
+    ) -> None:
+        """Move the phone's fix; its speed is in metres per second."""
+        await self.report(
+            "gps",
+            "not_home",
+            {
+                "latitude": latitude,
+                "longitude": longitude,
+                "speed": speed,
+                "direction": direction,
+            },
+        )
 
     async def wait(self, seconds: float) -> None:
         """Let time pass, ticking the way the coordinator's interval would."""
@@ -113,44 +171,29 @@ class Car:
             await self.hass.async_block_till_done()
 
     async def wait_without_integration(self, seconds: float) -> None:
+        """Let time pass while the integration is not listening."""
         self.freezer.tick(timedelta(seconds=seconds))
         self.clock += seconds
 
-    async def replay(
-        self,
-        name: str,
-        *,
-        watch=None,
-        until: float | None = None,
-        start_at: float = 0,
-    ) -> None:
-        """Play a recorded window, calling ``watch`` after each step."""
-        fixture = json.loads((FIXTURES / f"{name}.json").read_text())
-        base = self.clock - start_at
-        for offset, role, value in fixture["rows"]:
-            if offset < start_at:
-                continue
-            if until is not None and offset > until:
-                return
-            await self.wait(base + offset - self.clock)
-            if role == "arrival":
-                value = (
-                    "unknown"
-                    if value is None
-                    else dt_util.utc_from_timestamp(
-                        dt_util.parse_datetime(START).timestamp() + base + value
-                    ).isoformat()
-                )
-            if role == "destination" and value.startswith("Place"):
-                await self.report(role, value, invented_position(value))
-            else:
-                await self.report(role, value)
-            if watch is not None:
-                watch()
-        if until is None:
-            await self.wait(base + fixture["duration"] - self.clock)
-            if watch is not None:
-                watch()
+
+def zone(
+    hass: HomeAssistant,
+    name: str,
+    latitude: float,
+    longitude: float,
+    radius: float = 100,
+) -> None:
+    """Put a zone in the state machine, as the zone integration would."""
+    hass.states.async_set(
+        f"zone.{name}",
+        "0",
+        {
+            "latitude": latitude,
+            "longitude": longitude,
+            "radius": radius,
+            "passive": False,
+        },
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -169,7 +212,18 @@ def entry(hass: HomeAssistant) -> MockConfigEntry:
 
 @pytest.fixture
 def source_entry(hass: HomeAssistant) -> MockConfigEntry:
-    config = MockConfigEntry(domain="tesla_telemetry")
+    """The Xpengtk entry whose registry entries a real car would own."""
+    config = MockConfigEntry(domain="xpeng", unique_id=VIN, title="XPENG")
+    config.add_to_hass(hass)
+    return config
+
+
+@pytest.fixture
+def gps_entry(hass: HomeAssistant) -> MockConfigEntry:
+    """The GPSLogger entry behind the phone tracker."""
+    config = MockConfigEntry(
+        domain="gpslogger", unique_id=GPS_UNIQUE_ID, title="Phone"
+    )
     config.add_to_hass(hass)
     return config
 
@@ -180,19 +234,39 @@ def car(
     freezer: FrozenDateTimeFactory,
     entry: MockConfigEntry,
     source_entry: MockConfigEntry,
+    gps_entry: MockConfigEntry,
 ) -> Car:
-    """A car with every telemetry source, at a fixed moment."""
+    """A car with its XPENG entities and one GPSLogger phone, parked at home."""
     freezer.move_to(START)
     device = dr.async_get(hass).async_get_or_create(
         config_entry_id=source_entry.entry_id,
-        identifiers={("tesla_telemetry", VIN)},
+        identifiers={("xpeng", VIN)},
         name="Test Car",
+        model="XPENG G6",
     )
     registry = er.async_get(hass)
     entity_ids = {
         role: registry.async_get_or_create(
-            domain, "tesla_telemetry", f"{VIN}{suffix}", device_id=device.id
+            domain,
+            "xpeng",
+            f"xpeng_{VIN}{suffix}",
+            suggested_object_id=suggestion,
+            config_entry=source_entry,
+            device_id=device.id,
         ).entity_id
-        for role, (domain, suffix) in TELEMETRY_ENTITIES.items()
+        for role, (domain, suffix, suggestion) in XPENG_ENTITIES.items()
     }
+    phone = registry.async_get_or_create(
+        "device_tracker",
+        "gpslogger",
+        GPS_UNIQUE_ID,
+        suggested_object_id="phone",
+        config_entry=gps_entry,
+        original_name="Phone",
+    )
+    entity_ids["gps"] = phone.entity_id
+
+    for role, (value, attributes) in PARKED_STATES.items():
+        hass.states.async_set(entity_ids[role], value, attributes)
+
     return Car(hass, freezer, entry, entity_ids)

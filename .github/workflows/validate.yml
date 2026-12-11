@@ -37,5 +37,5 @@ jobs:
         with:
           category: integration
           # No `ignore:`. The brands check is satisfied by the local
-          # custom_components/tesla_drive_tracker/brand/ icons, and HACS
+          # custom_components/xpeng_drive_tracker/brand/ icons, and HACS
           # default requires every check to pass.

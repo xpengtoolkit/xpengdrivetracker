@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from custom_components.tesla_drive_tracker.recording import expired
+from custom_components.xpeng_drive_tracker.recording import expired
 
 TODAY = date(2026, 3, 10)
 

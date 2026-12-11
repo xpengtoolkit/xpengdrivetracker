@@ -1,0 +1,23 @@
+{
+  "domain": "xpeng_drive_tracker",
+  "name": "XPENG Drive Tracker",
+  "after_dependencies": [
+    "frontend",
+    "lovelace",
+    "xpeng",
+    "gpslogger"
+  ],
+  "codeowners": [
+    "@xpengtoolkit"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "http",
+    "websocket_api"
+  ],
+  "documentation": "https://github.com/xpengtoolkit/xpengdrivetracker",
+  "integration_type": "device",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/xpengtoolkit/xpengdrivetracker/issues",
+  "version": "0.5.0"
+}

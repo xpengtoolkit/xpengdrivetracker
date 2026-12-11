@@ -5,11 +5,11 @@
   "include-component-in-tag": false,
   "packages": {
     ".": {
-      "package-name": "ha-tesla-drive-tracker",
+      "package-name": "xpengdrivetracker",
       "extra-files": [
         {
           "type": "json",
-          "path": "custom_components/tesla_drive_tracker/manifest.json",
+          "path": "custom_components/xpeng_drive_tracker/manifest.json",
           "jsonpath": "$.version"
         }
       ]

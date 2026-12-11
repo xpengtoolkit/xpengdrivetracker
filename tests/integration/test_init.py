@@ -3,18 +3,17 @@ from __future__ import annotations
 
 from typing import Any
 
-from pytest_homeassistant_custom_component.common import (
-    MockConfigEntry,
-    async_fire_time_changed,
-)
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 
-from custom_components.tesla_drive_tracker.const import (
+from custom_components.xpeng_drive_tracker.const import (
     CARD_FILENAME,
+    CONF_CAR_COLOR,
+    CONF_CAR_MODEL,
     CONF_ROLES,
     DOMAIN,
     URL_BASE,
@@ -23,66 +22,21 @@ from custom_components.tesla_drive_tracker.const import (
 from .conftest import VIN, Car
 
 
-async def test_a_trail_is_kept_during_a_trip(car: Car) -> None:
-    await car.start()
-    await car.report("speed", "40")
-    for step in range(3):
-        await car.report(
-            "position", "not_home", {"latitude": 10 + step / 100, "longitude": 20.0}
-        )
-    assert len(car.coordinator.trail.points) == 3
-    await car.stop()
-
-
-async def test_a_new_trip_starts_a_new_trail(car: Car) -> None:
-    await car.start()
-    await car.report("speed", "40")
-    await car.report("position", "not_home", {"latitude": 10.0, "longitude": 20.0})
-    await car.report("speed", "0")
-    await car.report("gear", "P")
-    await car.wait(200)
-    assert car.types == ["drive_started", "drive_ended"]
-    await car.report("position", "not_home", {"latitude": 11.0, "longitude": 21.0})
-    await car.report("speed", "40")
-    assert [point[:2] for point in car.coordinator.trail.points] == [(11.0, 21.0)]
-    await car.stop()
-
-
-async def test_a_parked_car_keeps_its_place_after_a_restart(car: Car) -> None:
-    await car.report(
-        "position", "home", {"latitude": 10.0, "longitude": 20.0, "heading": 135}
-    )
-    await car.report("battery", "78")
-    await car.wait_without_integration(5)
-    await car.start()
-    assert car.coordinator.data.latitude == 10.0
-    assert car.coordinator.data.heading == 135
-    assert car.coordinator.data.battery == 78
-    await car.stop()
-
-
-async def test_a_restored_battery_never_reaches_the_engine(car: Car) -> None:
-    await car.report("battery", "78")
-    await car.wait_without_integration(5)
-    await car.start()
-    await car.report("speed", "40")
-    assert car.events[0].data["battery"] is None
-    await car.stop()
-
-
-async def test_the_interval_ends_a_trip_nothing_reports_on(
-    car: Car, hass: HomeAssistant, freezer
+async def test_unload_saves_and_removal_deletes_the_trail(
+    car: Car, hass: HomeAssistant, hass_storage: dict[str, Any]
 ) -> None:
     await car.start()
-    await car.report("speed", "40")
-    await car.report("speed", "0")
-    await car.report("gear", "P")
-    for _ in range(14):
-        freezer.tick(15)
-        async_fire_time_changed(hass)
-        await hass.async_block_till_done(wait_background_tasks=True)
-    assert car.types == ["drive_started", "drive_ended"]
+    assert car.entry.state is ConfigEntryState.LOADED
+    await car.report("gear", "D")
     await car.stop()
+
+    assert car.entry.state is ConfigEntryState.NOT_LOADED
+    key = f"{DOMAIN}.{car.entry.entry_id}"
+    assert key in hass_storage
+
+    await hass.config_entries.async_remove(car.entry.entry_id)
+    await hass.async_block_till_done()
+    assert key not in hass_storage
 
 
 async def test_no_sources_raises_a_repair(
@@ -106,26 +60,39 @@ async def test_a_found_source_clears_the_repair(
         is_fixable=False,
         severity=ir.IssueSeverity.WARNING,
         translation_key="no_sources",
+        translation_placeholders={"name": "Test Car"},
     )
     await car.start()
-    issues = ir.async_get(hass).issues
-    assert (DOMAIN, f"no_sources_{car.entry.entry_id}") not in issues
+    assert (
+        ir.async_get(hass).async_get_issue(
+            DOMAIN, f"no_sources_{car.entry.entry_id}"
+        )
+        is None
+    )
     await car.stop()
 
 
-async def test_an_added_signal_is_picked_up(car: Car, hass: HomeAssistant) -> None:
+async def test_a_new_xpeng_entity_joins_the_sources(
+    car: Car, hass: HomeAssistant
+) -> None:
     await car.start()
-    assert hass.states.get("sensor.test_car_traffic_delay") is None
-    er.async_get(hass).async_get_or_create(
+    assert len(car.coordinator.sources["heading"]) == 1
+    device_id = er.async_get(hass).async_get(car.entity_ids["position"]).device_id
+    heading = er.async_get(hass).async_get_or_create(
         "sensor",
-        "tesla_telemetry",
-        f"{VIN}_signal_RouteTrafficMinutesDelay",
+        "xpeng",
+        f"xpeng_{VIN}_heading",
+        suggested_object_id="xpeng_test_car_heading",
+        device_id=device_id,
     )
-    await car.wait(10)
+
+    await car.coordinator._async_check_sources()
     await hass.async_block_till_done()
-    await car.coordinator._resolver.async_call()
-    await hass.async_block_till_done()
-    assert hass.states.get("sensor.test_car_traffic_delay") is not None
+
+    assert {entity_id for entity_id, _ in car.coordinator.sources["heading"]} == {
+        car.entity_ids["position"],
+        heading.entity_id,
+    }
     await car.stop()
 
 
@@ -133,62 +100,85 @@ async def test_an_override_replaces_the_found_source(
     car: Car, hass: HomeAssistant
 ) -> None:
     hass.config_entries.async_update_entry(
-        car.entry, options={CONF_ROLES: {"arrival": "sensor.waze"}}
+        car.entry, options={CONF_ROLES: {"speed": "sensor.custom_speed"}}
     )
     await car.start()
-    await car.coordinator.async_set_hidden(False)
-    await car.report("speed", "40")
-    await car.report("destination", "Cafe", {"latitude": 1.0, "longitude": 2.0})
-    hass.states.async_set("sensor.waze", "21")
-    await car.wait(1)
-    assert car.coordinator.data.minutes == 21
+    assert car.coordinator.sources["speed"][0][0] == "sensor.custom_speed"
+
+    hass.states.async_set("sensor.custom_speed", "20")
+    await hass.async_block_till_done()
+    assert car.types == ["drive_started"]
     await car.stop()
 
 
-async def test_removal_deletes_the_trail(
-    car: Car, hass: HomeAssistant, hass_storage: dict[str, Any]
+async def test_the_car_is_drawn_from_its_device_then_the_owners_choice(
+    car: Car, hass: HomeAssistant
 ) -> None:
     await car.start()
-    await car.report("speed", "40")
-    await car.stop()
-    key = f"{DOMAIN}.{car.entry.entry_id}"
-    assert key in hass_storage
-    await hass.config_entries.async_remove(car.entry.entry_id)
-    await hass.async_block_till_done()
-    assert key not in hass_storage
+    assert car.coordinator.data.model == "g6"
+    assert car.coordinator.data.paint is None
 
-
-async def test_unload(car: Car) -> None:
-    await car.start()
-    assert car.entry.state is ConfigEntryState.LOADED
-    await car.stop()
-    assert car.entry.state is ConfigEntryState.NOT_LOADED
-
-
-async def test_the_car_is_drawn_from_what_it_reports(car: Car) -> None:
-    await car.start()
-    await car.report("paint", "SteelGrey")
-    await car.report("car_type", "model_s")
-    assert car.coordinator.data.paint == "SteelGrey"
-    assert car.coordinator.data.model == "s"
-    await car.stop()
-
-
-async def test_paint_survives_a_restart(car: Car) -> None:
-    await car.report("paint", "SteelGrey")
-    await car.wait_without_integration(5)
-    await car.start()
-    assert car.coordinator.data.paint == "SteelGrey"
-    await car.stop()
-
-
-async def test_the_owners_choice_beats_the_car(car: Car, hass: HomeAssistant) -> None:
     hass.config_entries.async_update_entry(
-        car.entry, options={"car_model": "y", "car_color": "#112233"}
+        car.entry,
+        options={CONF_CAR_MODEL: "g9", CONF_CAR_COLOR: "#112233"},
     )
-    await car.start()
-    assert car.coordinator.data.model == "y"
+    await car.reload()
+    assert car.coordinator.data.model == "g9"
     assert car.coordinator.data.paint == "#112233"
+    await car.stop()
+
+
+async def test_a_parked_car_keeps_its_place_after_a_restart(car: Car) -> None:
+    await car.start()
+    await car.move(10.5, 20.5)
+    await car.restart()
+
+    # The position is worth keeping; a pushed battery is not repeated by a
+    # sleeping car, so it is not a measurement of now.
+    assert car.coordinator.data.latitude == 10.5
+    assert car.coordinator.data.longitude == 20.5
+    assert car.coordinator.data.battery is None
+    assert car.coordinator.data.state == "offline"
+    await car.stop()
+
+
+async def test_a_restored_value_never_reaches_the_engine(car: Car) -> None:
+    await car.start()
+    await car.move(10.5, 20.5)
+    await car.restart()
+    await car.report("gear", "D")
+
+    assert car.types == ["drive_started"]
+    assert car.events[0].data["battery"] is None
+    await car.stop()
+
+
+async def test_a_drive_ended_event_reaches_the_bus(
+    car: Car, hass: HomeAssistant
+) -> None:
+    heard: list[Any] = []
+    hass.bus.async_listen(f"{DOMAIN}_drive_ended", heard.append)
+
+    await car.start()
+    await car.report("gear", "D")
+    await car.report("odometer", "1000")
+    await car.report("battery", "80")
+    await car.move_phone(10.2, 20.2, speed=10)
+    await car.report("odometer", "1001.2")
+    await car.report("battery", "74.4")
+    await car.wait(120)
+    await car.move_phone(10.1, 20.1, speed=0)
+    await car.report("speed", "0")
+    await car.report("gear", "P")
+    await car.wait(200)
+
+    assert len(heard) == 1
+    data = heard[0].data
+    assert data["distance"] == 1.2
+    assert data["duration"] == 120
+    assert data["battery_used"] == 5.6
+    assert data["ended_zone"] is None
+    assert data["entry_id"] == car.entry.entry_id
     await car.stop()
 
 
@@ -199,5 +189,5 @@ async def test_the_card_is_served(
     client = await hass_client()
     response = await client.get(f"{URL_BASE}/{CARD_FILENAME}")
     assert response.status == 200
-    assert "tesla-drive-tracker-card" in await response.text()
+    assert "xpeng-drive-tracker-card" in await response.text()
     await car.stop()

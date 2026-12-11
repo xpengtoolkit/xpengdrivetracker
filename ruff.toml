@@ -1,4 +1,4 @@
-# Ruff configuration for the tesla_drive_tracker integration.
+# Ruff configuration for the xpeng_drive_tracker integration.
 target-version = "py312"
 line-length = 88
 

@@ -3,9 +3,9 @@ import terser from "@rollup/plugin-terser";
 import typescript from "@rollup/plugin-typescript";
 
 export default {
-  input: "src/tesla-drive-tracker-card.ts",
+  input: "src/xpeng-drive-tracker-card.ts",
   output: {
-    file: "custom_components/tesla_drive_tracker/frontend/tesla-drive-tracker-card.js",
+    file: "custom_components/xpeng_drive_tracker/frontend/xpeng-drive-tracker-card.js",
     format: "es",
     // One file, one Lovelace resource: a code-split chunk would be fetched from
     // a path nothing registers.

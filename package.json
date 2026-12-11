@@ -1,7 +1,7 @@
 {
-  "name": "ha-tesla-drive-tracker",
+  "name": "xpengdrivetracker",
   "version": "0.0.1",
-  "description": "Home Assistant card that follows a Tesla's drive live on a map.",
+  "description": "Home Assistant card that follows an XPENG's drive live on a map.",
   "type": "module",
   "private": true,
   "scripts": {
@@ -11,7 +11,7 @@
     "test:js": "TZ=UTC node --test tests/js/*.test.ts",
     "replay": "node scripts/replay.ts"
   },
-  "author": "John Briscoe",
+  "author": "xpengtoolkit",
   "license": "MIT",
   "dependencies": {
     "lit": "^3.2.0"

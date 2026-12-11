@@ -47,7 +47,7 @@ jobs:
         run: npm run test:js
       - name: Verify the committed bundle matches the sources
         run: |
-          bundle=custom_components/tesla_drive_tracker/frontend/tesla-drive-tracker-card.js
+          bundle=custom_components/xpeng_drive_tracker/frontend/xpeng-drive-tracker-card.js
           cp "$bundle" /tmp/committed.js
           npm run build
           diff -q /tmp/committed.js "$bundle" \

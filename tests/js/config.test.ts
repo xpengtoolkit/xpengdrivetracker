@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { DEFAULTS, parseAspectRatio, parseConfig, safeImage } from "../../src/config.ts";
 
 test("an empty config gets the defaults", () => {
-  assert.deepEqual(parseConfig({ type: "custom:tesla-drive-tracker-card" }), DEFAULTS);
+  assert.deepEqual(parseConfig({ type: "custom:xpeng-drive-tracker-card" }), DEFAULTS);
 });
 
 test("layout keys are not options", () => {
@@ -17,14 +17,15 @@ test("a typo throws rather than becoming the default", () => {
 test("a wrong value throws", () => {
   assert.throws(() => parseConfig({ follow: "sometimes" }), /follow must be one of/);
   assert.throws(() => parseConfig({ height: 10 }), /height must be a number/);
-  assert.throws(() => parseConfig({ route_color: "blue" }), /route_color must be a colour/);
+  assert.throws(() => parseConfig({ route_color: "blue" }), /Unknown option: route_color/);
+  assert.throws(() => parseConfig({ show_route: true }), /Unknown option: show_route/);
   assert.throws(() => parseConfig({ hud_fields: [] }), /hud_fields/);
   assert.throws(() => parseConfig({ hud_fields: ["weather"] }), /hud_fields/);
 });
 
 test("a colour can't carry markup", () => {
   assert.throws(() => parseConfig({ color: '"><script>' }));
-  assert.equal(parseConfig({ color: "SteelGrey" }).color, "SteelGrey");
+  assert.equal(parseConfig({ color: "StarSilver" }).color, "StarSilver");
   assert.equal(parseConfig({ color: "#112233" }).color, "#112233");
 });
 
