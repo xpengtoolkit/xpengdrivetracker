@@ -57,7 +57,6 @@ def draw(size: int) -> Image.Image:
         60,
     )
     width = max(2, round(5 * unit))
-    dash = max(2, round(6 * unit))
     for index in range(0, len(road) - 1, 2):
         if (index // 2) % 2 == 0:
             draw.line([road[index], road[index + 1]], fill=ROUTE, width=width)
