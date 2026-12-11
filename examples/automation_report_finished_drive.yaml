@@ -1,0 +1,21 @@
+# Report each finished drive.
+#
+# This is a list entry for automations.yaml (a bare list under
+# `automation: !include automations.yaml`). In the UI, use
+# Settings -> Automations & scenes -> Create automation -> Edit in YAML and
+# paste a single `- alias:` block. The event fires once per finished trip, after
+# the car has shown no movement for three minutes; `notify.notify` is the
+# placeholder notifier, so swap it for your own phone, script or TTS action.
+- alias: Report a finished drive
+  triggers:
+    - trigger: event
+      event_type: xpeng_drive_tracker_drive_ended
+  actions:
+    - action: notify.notify
+      data:
+        title: Drive ended
+        message: >-
+          {{ trigger.event.data.distance }} km in
+          {{ (trigger.event.data.duration / 60) | round(0) | int }} min,
+          {{ trigger.event.data.battery_used }}% used, ending in
+          {{ trigger.event.data.ended_zone or "no zone" }}.

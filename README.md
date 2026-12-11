@@ -184,6 +184,10 @@ automation:
             {{ trigger.event.data.ended_zone or "no zone" }}.
 ```
 
+The same automation is in
+[`examples/automation_report_finished_drive.yaml`](examples/automation_report_finished_drive.yaml),
+ready to paste into `automations.yaml` or the UI's YAML editor.
+
 For the state alone, `sensor.<car>_drive_state` and the `driving` binary sensor
 are ordinary entities, so a state trigger needs no event.
 
